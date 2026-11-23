@@ -1,0 +1,22 @@
+{
+  "name": "aitisiflow-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AitisiFlow — Schema-driven Greek public-sector & healthcare intake wizard platform",
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=packages/shared",
+    "test:shared": "npm run test --workspace=packages/shared",
+    "build:web": "npm run build --workspace=apps/web",
+    "test:web": "npm run test --workspace=apps/web",
+    "start:web": "npm run start --workspace=apps/web",
+    "build:api": "mvn -f apps/api/pom.xml clean package -DskipTests",
+    "test:api": "mvn -f apps/api/pom.xml test",
+    "start:api": "mvn -f apps/api/pom.xml spring-boot:run",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "test": "npm run test:shared && npm run test:api && npm run test:web"
+  }
+}

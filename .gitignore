@@ -1,0 +1,17 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+out-tsc/
+.angular/
+target/
+*.log
+
+# Environment
+.env
+.env.local
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
