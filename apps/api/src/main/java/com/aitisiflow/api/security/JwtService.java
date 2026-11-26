@@ -28,11 +28,15 @@ public class JwtService {
     public String generateToken(UserEntity user) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("role", user.getRole().name())
-                .claim("fullName", user.getFullName())
+                .claim("fullName", user.getFullName());
+        if (user.getOrganizationId() != null) {
+            builder.claim("orgId", user.getOrganizationId().toString());
+        }
+        return builder
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey)
@@ -51,6 +55,10 @@ public class JwtService {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    public long getExpirationSeconds() {
+        return Math.max(1L, expirationMs / 1000L);
     }
 
     private Claims parseClaims(String token) {

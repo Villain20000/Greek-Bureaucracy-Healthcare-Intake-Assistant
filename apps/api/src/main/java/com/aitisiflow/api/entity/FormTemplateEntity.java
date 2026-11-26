@@ -41,6 +41,13 @@ public class FormTemplateEntity {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    @Column(name = "organization_id")
+    private UUID organizationId;
+
+    @Version
+    @Column(name = "opt_lock_version", nullable = false)
+    private Long optLockVersion = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -78,6 +85,10 @@ public class FormTemplateEntity {
     public void setSchema(Map<String, Object> schema) { this.schema = schema; }
     public boolean isActive() { return isActive; }
     public void setActive(boolean active) { isActive = active; }
+    public UUID getOrganizationId() { return organizationId; }
+    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public Long getOptLockVersion() { return optLockVersion; }
+    public void setOptLockVersion(Long optLockVersion) { this.optLockVersion = optLockVersion; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

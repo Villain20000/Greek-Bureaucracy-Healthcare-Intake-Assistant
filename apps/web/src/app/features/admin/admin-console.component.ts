@@ -1,8 +1,18 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import type { AdminStatsDto, AuditLogDto, UserProfile, UserRole } from '@aitisiflow/shared';
+import type {
+  AdminStatsDto,
+  AuditLogDto,
+  AuditVerificationDto,
+  OrganizationDto,
+  OrganizationType,
+  UserProfile,
+  UserRole,
+  UserStatus,
+} from '@aitisiflow/shared';
 import { ApiService } from '../../core/api.service';
+import { ToastService } from '../../core/toast.service';
 
 @Component({
   selector: 'app-admin-console',
@@ -118,6 +128,13 @@ import { ApiService } from '../../core/api.service';
             />
             <button
               type="button"
+              (click)="verifyAuditChain()"
+              class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              Verify Hash Chain
+            </button>
+            <button
+              type="button"
               (click)="exportLogsCsv()"
               class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
@@ -125,6 +142,15 @@ import { ApiService } from '../../core/api.service';
             </button>
           </div>
         </div>
+        @if (chainStatus(); as cs) {
+          <div
+            class="border-b px-6 py-2.5 text-xs font-semibold"
+            [class]="cs.valid ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'"
+          >
+            {{ cs.valid ? '✓ SHA-256 Audit Chain Verified' : '✗ Audit Chain Integrity Broken at ' + cs.brokenEntryId }}
+            ({{ cs.totalEntries }} entries checked)
+          </div>
+        }
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead class="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
@@ -153,16 +179,67 @@ import { ApiService } from '../../core/api.service';
           </table>
         </div>
       </div>
+
+      <!-- Multi-Tenant Organizations -->
+      <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+          <h2 class="text-base font-semibold text-slate-900">Tenant Organizations ({{ orgs().length }})</h2>
+          <button
+            type="button"
+            (click)="showCreateOrg.set(!showCreateOrg())"
+            class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            {{ showCreateOrg() ? 'Cancel' : '+ Add Organization' }}
+          </button>
+        </div>
+
+        @if (showCreateOrg()) {
+          <div class="grid gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 sm:grid-cols-5">
+            <input type="text" [(ngModel)]="orgCode" placeholder="Code (e.g. DYPA-THES)" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono" />
+            <input type="text" [(ngModel)]="orgName" placeholder="Name (EN)" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />
+            <input type="text" [(ngModel)]="orgNameEl" placeholder="Name (EL)" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />
+            <select [(ngModel)]="orgType" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
+              <option value="PUBLIC_SECTOR">PUBLIC_SECTOR</option>
+              <option value="HEALTHCARE">HEALTHCARE</option>
+              <option value="PLATFORM">PLATFORM</option>
+            </select>
+            <button
+              type="button"
+              (click)="createOrganization()"
+              class="rounded-lg bg-gov-800 px-4 py-2 text-xs font-semibold text-white hover:bg-gov-900"
+            >
+              Create Tenant
+            </button>
+          </div>
+        }
+
+        <div class="grid gap-3 p-6 sm:grid-cols-3">
+          @for (o of orgs(); track o.id) {
+            <div class="rounded-xl border border-slate-200 p-4">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-gov-800">{{ o.code }}</span>
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{ o.type }}</span>
+              </div>
+              <div class="mt-1.5 text-sm font-semibold text-slate-900">{{ o.name }}</div>
+              <div class="text-xs text-slate-500">{{ o.nameEl }}</div>
+            </div>
+          }
+        </div>
+      </div>
     </div>
   `,
 })
 export class AdminConsoleComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly toast = inject(ToastService);
 
   readonly stats = signal<AdminStatsDto | null>(null);
   readonly users = signal<UserProfile[]>([]);
+  readonly orgs = signal<OrganizationDto[]>([]);
   readonly logs = signal<AuditLogDto[]>([]);
+  readonly chainStatus = signal<AuditVerificationDto | null>(null);
   readonly showCreateUser = signal(false);
+  readonly showCreateOrg = signal(false);
   readonly logFilter = signal('');
   readonly roles: UserRole[] = ['CITIZEN', 'DYPA_OFFICER', 'CLINIC_STAFF', 'SCHEMA_ARCHITECT', 'SYSTEM_ADMIN'];
 
@@ -170,6 +247,11 @@ export class AdminConsoleComponent implements OnInit {
   newEmail = '';
   newPassword = '';
   newRole: UserRole = 'CITIZEN';
+
+  orgCode = '';
+  orgName = '';
+  orgNameEl = '';
+  orgType: OrganizationType = 'PUBLIC_SECTOR';
 
   readonly filteredLogs = computed(() => {
     const q = this.logFilter().trim().toLowerCase();
@@ -185,7 +267,38 @@ export class AdminConsoleComponent implements OnInit {
   ngOnInit(): void {
     this.api.getAdminStats().subscribe((s) => this.stats.set(s));
     this.api.getAdminUsers().subscribe((u) => this.users.set(u));
+    this.api.getAdminOrganizations().subscribe((o) => this.orgs.set(o));
     this.api.getAuditLogs().subscribe((l) => this.logs.set(l));
+  }
+
+  createOrganization(): void {
+    if (!this.orgCode || !this.orgName || !this.orgNameEl) return;
+    this.api
+      .createAdminOrganization({
+        code: this.orgCode,
+        name: this.orgName,
+        nameEl: this.orgNameEl,
+        type: this.orgType,
+      })
+      .subscribe((created) => {
+        this.orgs.update((list) => [...list, created]);
+        this.showCreateOrg.set(false);
+        this.orgCode = '';
+        this.orgName = '';
+        this.orgNameEl = '';
+        this.toast.success('Organization Created', `${created.code} is now active.`);
+      });
+  }
+
+  verifyAuditChain(): void {
+    this.api.verifyAuditChain().subscribe((res) => {
+      this.chainStatus.set(res);
+      if (res.valid) {
+        this.toast.success('Audit Integrity Verified', `${res.totalEntries} log entries passed SHA-256 chain verification.`);
+      } else {
+        this.toast.error('Audit Integrity Alert', `Broken link detected at entry ${res.brokenEntryId}`);
+      }
+    });
   }
 
   createUser(): void {
@@ -209,6 +322,13 @@ export class AdminConsoleComponent implements OnInit {
 
   changeRole(userId: string, role: UserRole): void {
     this.api.updateUserRole(userId, role).subscribe((updated) => {
+      this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
+      this.api.getAuditLogs().subscribe((l) => this.logs.set(l));
+    });
+  }
+
+  changeStatus(userId: string, status: UserStatus): void {
+    this.api.updateUserStatus(userId, status).subscribe((updated) => {
       this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
       this.api.getAuditLogs().subscribe((l) => this.logs.set(l));
     });

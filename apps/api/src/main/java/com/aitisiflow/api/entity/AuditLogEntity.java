@@ -38,6 +38,15 @@ public class AuditLogEntity {
     @Column(nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> details = new HashMap<>();
 
+    @Column(name = "organization_id")
+    private UUID organizationId;
+
+    @Column(name = "prev_hash", length = 64)
+    private String prevHash;
+
+    @Column(name = "entry_hash", length = 64)
+    private String entryHash;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -64,6 +73,12 @@ public class AuditLogEntity {
     public void setTargetId(String targetId) { this.targetId = targetId; }
     public Map<String, Object> getDetails() { return details; }
     public void setDetails(Map<String, Object> details) { this.details = details; }
+    public UUID getOrganizationId() { return organizationId; }
+    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public String getPrevHash() { return prevHash; }
+    public void setPrevHash(String prevHash) { this.prevHash = prevHash; }
+    public String getEntryHash() { return entryHash; }
+    public void setEntryHash(String entryHash) { this.entryHash = entryHash; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

@@ -19,6 +19,7 @@ public class AuthenticatedUser implements UserDetails {
     private final UserRole role;
     private final String afm;
     private final String amka;
+    private final UUID organizationId;
 
     public AuthenticatedUser(UserEntity user) {
         this.id = user.getId();
@@ -28,6 +29,7 @@ public class AuthenticatedUser implements UserDetails {
         this.role = user.getRole();
         this.afm = user.getAfm();
         this.amka = user.getAmka();
+        this.organizationId = user.getOrganizationId();
     }
 
     public UUID getId() { return id; }
@@ -36,6 +38,7 @@ public class AuthenticatedUser implements UserDetails {
     public UserRole getRole() { return role; }
     public String getAfm() { return afm; }
     public String getAmka() { return amka; }
+    public UUID getOrganizationId() { return organizationId; }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

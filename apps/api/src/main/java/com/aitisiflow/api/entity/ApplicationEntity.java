@@ -65,6 +65,22 @@ public class ApplicationEntity {
     @Column(name = "reviewed_at")
     private Instant reviewedAt;
 
+    @Column(name = "organization_id")
+    private UUID organizationId;
+
+    @Version
+    @Column(name = "opt_lock_version", nullable = false)
+    private Long optLockVersion = 0L;
+
+    @Column(name = "assigned_to")
+    private UUID assignedTo;
+
+    @Column(name = "sla_due_at")
+    private Instant slaDueAt;
+
+    @Column(nullable = false)
+    private boolean escalated = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -119,6 +135,16 @@ public class ApplicationEntity {
     public void setSubmittedAt(Instant submittedAt) { this.submittedAt = submittedAt; }
     public Instant getReviewedAt() { return reviewedAt; }
     public void setReviewedAt(Instant reviewedAt) { this.reviewedAt = reviewedAt; }
+    public UUID getOrganizationId() { return organizationId; }
+    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public Long getOptLockVersion() { return optLockVersion; }
+    public void setOptLockVersion(Long optLockVersion) { this.optLockVersion = optLockVersion; }
+    public UUID getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(UUID assignedTo) { this.assignedTo = assignedTo; }
+    public Instant getSlaDueAt() { return slaDueAt; }
+    public void setSlaDueAt(Instant slaDueAt) { this.slaDueAt = slaDueAt; }
+    public boolean isEscalated() { return escalated; }
+    public void setEscalated(boolean escalated) { this.escalated = escalated; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

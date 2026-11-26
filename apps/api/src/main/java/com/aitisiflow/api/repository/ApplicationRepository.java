@@ -4,14 +4,16 @@ import com.aitisiflow.api.entity.ApplicationEntity;
 import com.aitisiflow.api.entity.ApplicationStatus;
 import com.aitisiflow.api.entity.TemplateCategory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ApplicationRepository extends JpaRepository<ApplicationEntity, UUID> {
+public interface ApplicationRepository extends JpaRepository<ApplicationEntity, UUID>, JpaSpecificationExecutor<ApplicationEntity> {
 
     List<ApplicationEntity> findByUserIdOrderByUpdatedAtDesc(UUID userId);
 
@@ -21,6 +23,9 @@ public interface ApplicationRepository extends JpaRepository<ApplicationEntity, 
     List<ApplicationEntity> findByTemplateCategoryOrderByUpdatedAtDesc(TemplateCategory category);
 
     List<ApplicationEntity> findAllByOrderByUpdatedAtDesc();
+
+    List<ApplicationEntity> findByEscalatedFalseAndSlaDueAtBeforeAndStatusIn(
+            Instant cutoff, List<ApplicationStatus> statuses);
 
     @Query("""
         SELECT a FROM ApplicationEntity a

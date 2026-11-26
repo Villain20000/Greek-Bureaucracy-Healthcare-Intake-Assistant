@@ -121,19 +121,49 @@ export interface RequiredDocumentItem {
   verified?: boolean;
 }
 
+export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'LOCKED';
+export type OrganizationType = 'PUBLIC_SECTOR' | 'HEALTHCARE' | 'PLATFORM';
+
+export interface OrganizationDto {
+  id: string;
+  code: string;
+  name: string;
+  nameEl: string;
+  type: OrganizationType;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   fullName: string;
   role: UserRole;
+  status?: UserStatus;
+  organizationId?: string | null;
   afm?: string | null;
   amka?: string | null;
+  lastLoginAt?: string | null;
   createdAt?: string;
 }
 
 export interface AuthResponse {
   token: string;
+  refreshToken?: string;
+  expiresIn?: number;
   user: UserProfile;
+}
+
+export interface ProblemDetailError {
+  type?: string;
+  title?: string;
+  status: number;
+  detail?: string;
+  message?: string;
+  instance?: string;
+  traceId?: string;
+  timestamp?: string;
+  fieldErrors?: Record<string, string>;
 }
 
 export interface ApplicationDto {
@@ -144,6 +174,11 @@ export interface ApplicationDto {
   templateTitle: string;
   templateCategory: TemplateCategory;
   userId: string | null;
+  organizationId?: string | null;
+  assignedTo?: string | null;
+  slaDueAt?: string | null;
+  escalated?: boolean;
+  optLockVersion?: number;
   status: ApplicationStatus;
   triagePriority: TriagePriority | null;
   applicantName: string | null;
@@ -158,6 +193,59 @@ export interface ApplicationDto {
   createdAt: string;
   updatedAt: string;
   templateSchema?: FormTemplateSchema;
+}
+
+export interface PageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface ApplicationCommentDto {
+  id: string;
+  applicationId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  internalOnly: boolean;
+  body: string;
+  createdAt: string;
+}
+
+export interface ApplicationDocumentDto {
+  id: string;
+  applicationId: string;
+  docKey: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256Checksum: string;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
+export interface NotificationDto {
+  id: string;
+  title: string;
+  message: string;
+  targetType: string | null;
+  targetId: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface PiiRevealDto {
+  applicationId: string;
+  afm: string | null;
+  amka: string | null;
+}
+
+export interface AuditVerificationDto {
+  valid: boolean;
+  totalEntries: number;
+  brokenEntryId: string | null;
 }
 
 export interface DuplicateCheckResult {
@@ -175,10 +263,12 @@ export interface AuditLogDto {
   actorId: string | null;
   actorEmail: string;
   actorRole: string;
+  organizationId?: string | null;
   action: string;
   targetType: string;
   targetId: string | null;
   details: Record<string, unknown>;
+  entryHash?: string | null;
   createdAt: string;
 }
 

@@ -3,6 +3,7 @@ package com.aitisiflow.api.seed;
 import com.aitisiflow.api.entity.*;
 import com.aitisiflow.api.repository.ApplicationRepository;
 import com.aitisiflow.api.repository.FormTemplateRepository;
+import com.aitisiflow.api.repository.OrganizationRepository;
 import com.aitisiflow.api.repository.ProtocolSequenceRepository;
 import com.aitisiflow.api.repository.UserRepository;
 import com.aitisiflow.api.validator.SchemaRuleEngine;
@@ -13,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @Component
@@ -22,6 +24,7 @@ public class DataSeeder implements CommandLineRunner {
     private final FormTemplateRepository templateRepository;
     private final ApplicationRepository applicationRepository;
     private final ProtocolSequenceRepository sequenceRepository;
+    private final OrganizationRepository organizationRepository;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
     private final SchemaRuleEngine ruleEngine;
@@ -31,6 +34,7 @@ public class DataSeeder implements CommandLineRunner {
             FormTemplateRepository templateRepository,
             ApplicationRepository applicationRepository,
             ProtocolSequenceRepository sequenceRepository,
+            OrganizationRepository organizationRepository,
             PasswordEncoder passwordEncoder,
             ObjectMapper objectMapper,
             SchemaRuleEngine ruleEngine) {
@@ -38,6 +42,7 @@ public class DataSeeder implements CommandLineRunner {
         this.templateRepository = templateRepository;
         this.applicationRepository = applicationRepository;
         this.sequenceRepository = sequenceRepository;
+        this.organizationRepository = organizationRepository;
         this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
         this.ruleEngine = ruleEngine;
@@ -45,12 +50,16 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        OrganizationEntity platformOrg = seedOrg("PLATFORM-HQ", "AitisiFlow Platform Governance", "Διοίκηση Πλατφόρμας AitisiFlow", OrganizationType.PLATFORM);
+        OrganizationEntity dypaOrg = seedOrg("DYPA-ATH", "DYPA Athens Regional Directorate", "Περιφερειακή Διεύθυνση ΔΥΠΑ Αθηνών", OrganizationType.PUBLIC_SECTOR);
+        OrganizationEntity clinicOrg = seedOrg("CLINIC-EVG", "Evangelismos Outpatient Clinic", "Εξωτερικά Ιατρεία Ευαγγελισμός", OrganizationType.HEALTHCARE);
+
         UserEntity citizen = seedUser(
-                "citizen@aitisiflow.gr", "Eleni Papadopoulou", UserRole.CITIZEN, "090000045", "15048500126");
-        seedUser("dypa@aitisiflow.gr", "Georgios Nikolaou (DYPA)", UserRole.DYPA_OFFICER, null, null);
-        seedUser("clinic@aitisiflow.gr", "Dr. Maria Konstantinou", UserRole.CLINIC_STAFF, null, null);
-        seedUser("architect@aitisiflow.gr", "Dimitris Vasileiou (Architect)", UserRole.SCHEMA_ARCHITECT, null, null);
-        seedUser("admin@aitisiflow.gr", "Sofia Karagianni (Admin)", UserRole.SYSTEM_ADMIN, null, null);
+                "citizen@aitisiflow.gr", "Eleni Papadopoulou", UserRole.CITIZEN, "090000045", "15048500126", null);
+        seedUser("dypa@aitisiflow.gr", "Georgios Nikolaou (DYPA)", UserRole.DYPA_OFFICER, null, null, dypaOrg.getId());
+        seedUser("clinic@aitisiflow.gr", "Dr. Maria Konstantinou", UserRole.CLINIC_STAFF, null, null, clinicOrg.getId());
+        seedUser("architect@aitisiflow.gr", "Dimitris Vasileiou (Architect)", UserRole.SCHEMA_ARCHITECT, null, null, platformOrg.getId());
+        seedUser("admin@aitisiflow.gr", "Sofia Karagianni (Admin)", UserRole.SYSTEM_ADMIN, null, null, platformOrg.getId());
 
         FormTemplateEntity dypaTemplate = seedTemplate(
                 "dypa-employment-subsidy",
@@ -71,11 +80,24 @@ public class DataSeeder implements CommandLineRunner {
         );
 
         if (applicationRepository.count() == 0) {
-            seedSampleApplications(citizen, dypaTemplate, clinicTemplate);
+            seedSampleApplications(citizen, dypaTemplate, clinicTemplate, dypaOrg.getId(), clinicOrg.getId());
         }
     }
 
-    private UserEntity seedUser(String email, String fullName, UserRole role, String afm, String amka) {
+    private OrganizationEntity seedOrg(String code, String name, String nameEl, OrganizationType type) {
+        return organizationRepository.findByCode(code).orElseGet(() -> {
+            OrganizationEntity org = new OrganizationEntity();
+            org.setId(UUID.randomUUID());
+            org.setCode(code);
+            org.setName(name);
+            org.setNameEl(nameEl);
+            org.setType(type);
+            org.setActive(true);
+            return organizationRepository.save(org);
+        });
+    }
+
+    private UserEntity seedUser(String email, String fullName, UserRole role, String afm, String amka, UUID orgId) {
         return userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
             UserEntity u = new UserEntity();
             u.setId(UUID.randomUUID());
@@ -83,8 +105,10 @@ public class DataSeeder implements CommandLineRunner {
             u.setPasswordHash(passwordEncoder.encode("AitisiFlow2026!"));
             u.setFullName(fullName);
             u.setRole(role);
+            u.setStatus(UserStatus.ACTIVE);
             u.setAfm(afm);
             u.setAmka(amka);
+            u.setOrganizationId(orgId);
             return userRepository.save(u);
         });
     }
@@ -111,7 +135,8 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedSampleApplications(
-            UserEntity citizen, FormTemplateEntity dypaTemplate, FormTemplateEntity clinicTemplate) {
+            UserEntity citizen, FormTemplateEntity dypaTemplate, FormTemplateEntity clinicTemplate,
+            UUID dypaOrgId, UUID clinicOrgId) {
         sequenceRepository.save(new ProtocolSequenceEntity(2026, 2));
 
         Map<String, Object> dypaData = new LinkedHashMap<>();
@@ -137,6 +162,7 @@ public class DataSeeder implements CommandLineRunner {
         dypaApp.setProtocolNumber("GR-2026-00001");
         dypaApp.setTemplate(dypaTemplate);
         dypaApp.setUserId(citizen.getId());
+        dypaApp.setOrganizationId(dypaOrgId);
         dypaApp.setStatus(ApplicationStatus.SUBMITTED);
         dypaApp.setApplicantName("Nikolaos Georgiadis");
         dypaApp.setAfm("123456783");
@@ -144,6 +170,7 @@ public class DataSeeder implements CommandLineRunner {
         dypaApp.setFormData(dypaData);
         dypaApp.setRequiredDocs(ruleEngine.evaluateDocumentChecklist(dypaTemplate.getSchema(), dypaData));
         dypaApp.setSubmittedAt(Instant.now().minusSeconds(3600));
+        dypaApp.setSlaDueAt(Instant.now().plus(47, ChronoUnit.HOURS));
         applicationRepository.save(dypaApp);
 
         Map<String, Object> clinicData = new LinkedHashMap<>();
@@ -172,6 +199,7 @@ public class DataSeeder implements CommandLineRunner {
         clinicApp.setProtocolNumber("GR-2026-00002");
         clinicApp.setTemplate(clinicTemplate);
         clinicApp.setUserId(citizen.getId());
+        clinicApp.setOrganizationId(clinicOrgId);
         clinicApp.setStatus(ApplicationStatus.SUBMITTED);
         clinicApp.setTriagePriority(TriagePriority.PRIORITY);
         clinicApp.setApplicantName("Eleni Papadopoulou");
@@ -179,6 +207,7 @@ public class DataSeeder implements CommandLineRunner {
         clinicApp.setFormData(clinicData);
         clinicApp.setRequiredDocs(ruleEngine.evaluateDocumentChecklist(clinicTemplate.getSchema(), clinicData));
         clinicApp.setSubmittedAt(Instant.now().minusSeconds(1800));
+        clinicApp.setSlaDueAt(Instant.now().plus(3, ChronoUnit.HOURS));
         applicationRepository.save(clinicApp);
     }
 
